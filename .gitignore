@@ -10,3 +10,7 @@ __pycache__/
 studio_outputs/
 studio/node_modules/
 studio/dist/
+
+# Downloaded by scripts/fetch_soundfont.py (not redistributed in git)
+soundfonts/*.sf2
+soundfonts/*.part
