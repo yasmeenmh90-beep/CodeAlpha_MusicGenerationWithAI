@@ -1,4 +1,4 @@
-import {useEffect, useRef, useState} from 'react';
+import {useCallback, useEffect, useRef, useState} from 'react';
 import {createRoot} from 'react-dom/client';
 import Analytics from './Analytics';
 import Arrangement from './Arrangement';
@@ -9,6 +9,7 @@ import Library from './Library';
 import Piano from './Piano';
 import Player from './Player';
 import StudioHome from './StudioHome';
+import StudioRecorder from './StudioRecorder';
 import Training from './Training';
 import './workstation.css';
 import './workspaces.css';
@@ -31,6 +32,9 @@ function App() {
   });
   const [compact, setCompact] = useState(false);
   const [palette, setPalette] = useState(false);
+  const [recorder, setRecorder] = useState(false);
+  const [recLabel, setRecLabel] = useState('');
+  const onRecState = useCallback((label: string) => setRecLabel(label), []);
   const main = useRef<HTMLElement>(null);
   const paletteButton = useRef<HTMLButtonElement>(null);
   const closePaletteButton = useRef<HTMLButtonElement>(null);
@@ -72,6 +76,9 @@ function App() {
         <strong className="shell-page" aria-live="polite">{page}</strong>
         <div className="shell-actions">
           {drumWorkspace && <div className="shell-settings"><label>BPM<input type="number" min="30" max="240" value={bpm} onChange={event => setBpm(Math.max(30, Math.min(240, +event.target.value)))}/></label></div>}
+          <button className={'shell-rec' + (recLabel ? ' active' : '')} aria-label="Studio recorder" aria-expanded={recorder} onClick={() => setRecorder(value => !value)}>
+            <span aria-hidden="true">●</span><b>{recLabel || 'Rec'}</b>
+          </button>
           <button ref={paletteButton} aria-label="Open workspace switcher" aria-haspopup="dialog" aria-expanded={palette} onClick={() => setPalette(true)}>⌘ K</button>
           <select aria-label="Studio theme" value={theme} onChange={event => setTheme(event.target.value)}>
             {themes.map(option => <option key={option}>{option}</option>)}
@@ -91,6 +98,7 @@ function App() {
           </div>
         ))}
       </nav>
+      <StudioRecorder open={recorder} onClose={() => setRecorder(false)} onState={onRecState}/>
       <main ref={main} className="work-main">
         {palette && (
           <div className="workspace-palette" role="dialog" aria-label="Navigate">

@@ -574,3 +574,86 @@
   .synth-lab-keys button small { font-size: 8px; }
   .synth-key-sharp small { display: none; }
 }
+
+/* ---------------------------------------------------------------- Audio engine upgrade */
+
+/* Header recorder button and panel */
+.shell-rec { display: inline-flex; align-items: center; gap: 5px; font: 11px var(--mono); }
+.shell-rec span { color: var(--pink); }
+.shell-rec.active { border-color: var(--pink); color: var(--pink); background: color-mix(in srgb, var(--pink) 12%, var(--inset)); }
+.motion .shell-rec.active span { animation: rec-blink 1s steps(2, start) infinite; }
+@keyframes rec-blink { to { visibility: hidden; } }
+.studio-recorder {
+  position: fixed; z-index: 6; top: 58px; right: 12px; width: min(420px, calc(100vw - 24px));
+  max-height: calc(100dvh - 72px); overflow: auto; display: grid; gap: 10px; padding: 12px;
+  background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: 0 14px 38px #000a;
+}
+.studio-recorder > header { display: flex; justify-content: space-between; gap: 10px; align-items: start; }
+.studio-recorder > header small { display: block; margin-top: 3px; }
+.rec-deck { display: grid; grid-template-columns: auto auto 1fr; align-items: center; gap: 4px 10px; padding: 10px; background: var(--inset); border: 1px solid var(--subtle); border-radius: var(--radius); }
+.rec-light { width: 10px; height: 10px; border-radius: 50%; border: 1px solid var(--pink); }
+.rec-deck.live .rec-light { background: var(--pink); box-shadow: 0 0 10px var(--pink); }
+.rec-clock { font: 600 22px var(--mono); letter-spacing: -.02em; }
+.rec-state { justify-self: end; font: 11px var(--mono); color: var(--muted); }
+.rec-meter { grid-column: 1 / -1; height: 6px; border-radius: 3px; background: var(--subtle); overflow: hidden; }
+.rec-meter i { display: block; height: 100%; width: var(--level, 0%); background: linear-gradient(90deg, var(--cyan), var(--amber) 80%, var(--pink)); transition: width 60ms linear; }
+.rec-controls { display: flex; flex-wrap: wrap; gap: 6px; }
+.rec-controls button { flex: 1 1 auto; }
+.rec-start { background: color-mix(in srgb, var(--pink) 18%, var(--raised)); border-color: color-mix(in srgb, var(--pink) 55%, var(--line)); }
+.rec-formats { font-size: 11px; }
+.rec-takes { display: grid; gap: 8px; }
+.rec-take { display: grid; gap: 6px; padding: 8px; border: 1px solid var(--subtle); border-radius: var(--radius); background: var(--raised); }
+.rec-take small { display: block; font-family: var(--mono); }
+.rec-take audio { width: 100%; height: 32px; }
+.rec-take-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+
+/* AI Composer: song mode, sound engine, provenance */
+.composer-mode { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+.composer-mode button { display: grid; text-align: left; gap: 2px; padding: 8px 10px; }
+.composer-mode small { font-size: 10px; }
+.composer-instruments.composer-instruments-all { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.composer-instruments-all button { font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.composer-section { border: 1px solid var(--subtle); border-radius: var(--radius); padding: 8px 10px; background: color-mix(in srgb, var(--inset) 55%, transparent); }
+.composer-section > summary { font-weight: 600; display: flex; align-items: center; gap: 8px; }
+.composer-section[open] > summary { margin-bottom: 10px; }
+.composer-check { display: flex !important; align-items: center; gap: 7px !important; grid-column: 1 / -1; }
+.composer-check input { width: auto; min-height: 0; }
+.composer-seed-note { margin-top: -4px; }
+.prov-badge { display: inline-block; padding: 2px 6px; border-radius: 3px; font: 600 9.5px var(--mono); letter-spacing: .04em; text-transform: uppercase; white-space: nowrap; }
+.prov-badge.ai { color: #10241f; background: var(--accent); }
+.prov-badge.rule { color: var(--amber); border: 1px solid color-mix(in srgb, var(--amber) 55%, transparent); }
+.song-map { display: flex; gap: 2px; height: 26px; }
+.song-map span { --section: #888; display: grid; place-items: center; min-width: 0; overflow: hidden; font: 10px var(--mono); text-transform: uppercase; color: #11161c; background: color-mix(in srgb, var(--section) 70%, var(--inset)); border-radius: 3px; }
+.song-map span.current { background: var(--section); box-shadow: 0 0 0 1px white inset; }
+.chord-strip { display: flex; flex-wrap: wrap; gap: 4px; }
+.chord-strip span { padding: 2px 6px; border: 1px solid var(--subtle); border-radius: 3px; font: 11px var(--mono); color: var(--muted); }
+.chord-strip span.current { color: var(--accent); border-color: var(--accent); }
+.provenance-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 5px; }
+.provenance-list li { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.provenance-list b { text-transform: capitalize; font-weight: 560; }
+.provenance-list small { margin-left: auto; text-align: right; }
+
+/* Instrument Lab: sampled instruments, ADSR */
+.sampled-heading { margin-top: 14px; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
+.sampled-heading small { font-weight: 400; }
+.sampled-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; margin-top: 7px; }
+.sampled-grid button { display: flex; align-items: center; gap: 7px; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.sampled-grid button b { color: var(--tone); }
+.sampled-grid button[aria-pressed="true"] { border-color: var(--tone); color: var(--text); box-shadow: inset 0 -2px 0 var(--tone); }
+.synth-hold { display: grid; justify-items: center; gap: 6px; text-align: center; font-size: 11px; color: var(--muted); }
+.adsr-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); gap: 12px; align-items: center; }
+.adsr-row[aria-disabled="true"] { opacity: .55; }
+.adsr-graph { width: 100%; height: 90px; color: var(--muted); background: var(--inset); border: 1px solid var(--subtle); border-radius: var(--radius); }
+.synth-dials.adsr-dials { grid-template-columns: repeat(4, minmax(0, 1fr)); margin-top: 0; }
+
+@media (max-width: 740px) {
+  .composer-instruments.composer-instruments-all, .sampled-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .adsr-row { grid-template-columns: minmax(0, 1fr); }
+  .synth-dials.adsr-dials { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 420px) {
+  .shell-rec b { display: none; }
+  .composer-mode { grid-template-columns: minmax(0, 1fr); }
+}
+.composer-section .composer-fields select, .composer-section .composer-fields input:not([type="checkbox"]):not([type="range"]) { width: 100%; min-width: 0; }
+.synth-hold .synth-dial-value { white-space: normal; overflow-wrap: anywhere; }
