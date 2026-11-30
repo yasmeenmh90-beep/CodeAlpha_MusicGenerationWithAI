@@ -6,7 +6,8 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
-    "test:browser": "node tests/browser-regression.mjs"
+    "test:browser": "node tests/browser-regression.mjs",
+    "test:audio": "node tests/audio-engine.mjs"
   },
   "dependencies": {
     "react": "^19.0.0",

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
+import {join} from 'node:path';
 import {chromium} from 'playwright';
 
 const studio = process.env.STUDIO_URL || 'http://127.0.0.1:5173';
@@ -10,11 +11,15 @@ const workspaces = ['Studio', 'AI Composer', 'Arrangement', 'Piano Studio', 'Bea
 
 (async () => {
   const base = api;
+  let health;
   for (const path of ['/health', '/training/history']) {
     const response = await fetch(base + path);
     if (!response.ok) throw new Error(path + ': ' + response.status);
     const body = await response.json();
-    if (path === '/health') assert.equal(body.model_ready, true);
+    if (path === '/health') {
+      health = body;
+      assert.equal(body.model_ready, true);
+    }
     else assert(body.original.length > 0, 'Baseline training history is empty');
   }
   const browser = await chromium.launch({
@@ -29,7 +34,7 @@ const workspaces = ['Studio', 'AI Composer', 'Arrangement', 'Piano Studio', 'Bea
     page.on('console', message => { if (message.type() === 'error') errors.push(message.text()); });
     page.setDefaultTimeout(8000);
     await page.goto(studio);
-    await page.getByRole('heading', {name: 'Session overview'}).waitFor();
+    await page.getByRole('heading', {name: 'Make sound. Make it yours.'}).waitFor();
     const go = async name => {
       await page.getByRole('navigation').getByRole('button', { name, exact: true }).click();
       await page.locator('main > section').waitFor();
@@ -42,6 +47,48 @@ const workspaces = ['Studio', 'AI Composer', 'Arrangement', 'Piano Studio', 'Bea
       }
     };
 
+    const home = page.locator('.studio-home');
+    const readMetrics = () => home.locator('.home-metrics > div').evaluateAll(metrics =>
+      Object.fromEntries(metrics.map(metric => [metric.querySelector('dt').textContent, metric.querySelector('dd').textContent])));
+    const animation = selector => page.locator(selector).evaluate(el => getComputedStyle(el).animationName);
+    const readLibrary = () => page.evaluate(() => JSON.parse(localStorage.getItem('sonata-library-v4') || '[]'));
+    async function checkHomeData() {
+      await home.getByRole('status').getByText('Generation available').waitFor();
+      const tracks = await readLibrary();
+      const duration = Math.floor(tracks.reduce((total, track) => total + track.duration, 0));
+      assert.deepEqual(await readMetrics(), {
+        'Session BPM': '128',
+        'Saved compositions': String(tracks.length),
+        'Total audio duration': Math.floor(duration / 60) + ':' + String(duration % 60).padStart(2, '0'),
+        'Favorite compositions': String(tracks.filter(track => track.favorite).length),
+      });
+      assert.match(await home.locator('.home-models li').nth(0).textContent(), /^AvailableOriginal LSTM/);
+      assert.equal(await home.locator('.home-models li').nth(1).locator('.home-status').textContent(),
+        health.conditioned_ready ? 'Available' : 'Unavailable');
+      for (const [index, track] of tracks.slice(0, 5).entries()) {
+        const row = home.locator('.home-tracks li').nth(index);
+        assert.equal(await row.locator('strong').textContent(), track.name);
+        assert.match(await row.locator('small').textContent(), new RegExp(track.bpm + ' BPM'));
+        assert.equal(await row.getByRole('img').getAttribute('aria-label'), track.favorite ? 'Favorite' : 'Unfavorited');
+      }
+    }
+    async function captureStudio(filename, width, height) {
+      if (!process.env.STUDIO_SCREENSHOTS) return;
+      await page.setViewportSize({width, height});
+      await page.locator('main').evaluate(el => el.scrollTo(0, 0));
+      await page.screenshot({path: join(process.env.STUDIO_SCREENSHOTS, filename), animations: 'disabled'});
+      await page.setViewportSize({width: 1440, height: 900});
+    }
+    await home.getByText('No compositions yet', {exact: true}).waitFor();
+    await checkHomeData();
+    await captureStudio('studio-empty.png', 1440, 1020);
+    for (const name of workspaces.slice(1)) {
+      await home.getByRole('button', {name: new RegExp('^' + name + ' ')}).click();
+      assert.equal(await page.locator('.shell-page').textContent(), name);
+      await go('Studio');
+    }
+    assert.equal(await animation('.home-record-spin'), 'home-spin');
+
     await page.getByRole('button', {name: 'Open workspace switcher'}).press('Control+k');
     await page.getByRole('dialog', {name: 'Navigate'}).waitFor();
     await page.keyboard.press('Escape');
@@ -49,6 +96,7 @@ const workspaces = ['Studio', 'AI Composer', 'Arrangement', 'Piano Studio', 'Bea
     const theme = page.getByLabel('Studio theme');
     const shell = page.locator('.workstation');
     await page.getByRole('button', {name: 'Motion on'}).click();
+    assert.equal(await animation('.home-record-spin'), 'none');
     const accents = new Set();
     for (const name of ['aurora', 'gold', 'cyber', 'ocean', 'crimson', 'arctic']) {
       await theme.selectOption(name);
@@ -64,14 +112,19 @@ const workspaces = ['Studio', 'AI Composer', 'Arrangement', 'Piano Studio', 'Bea
     console.log('Verified workspace switcher, six theme accents and motion persistence');
     await theme.selectOption('graphite');
     await page.emulateMedia({reducedMotion: 'reduce'});
+    assert.equal(await animation('.home-record-spin'), 'none');
     assert.equal(await page.getByRole('button', {name: 'Motion on'}).evaluate(el => getComputedStyle(el).transitionDuration), '0s');
     await page.emulateMedia({reducedMotion: 'no-preference'});
-    await go('AI Composer');
+    assert.equal(await animation('.home-record-spin'), 'home-spin');
+    await home.getByRole('button', {name: 'New Composition'}).click();
     await page.getByRole('button', { name: 'Generate AI music' }).click();
     await page.getByText('Your generated composition', { exact: true }).waitFor({ timeout: 45000 });
     await page.getByRole('button', { name: '▶ Play', exact: true }).click();
     await page.getByRole('button', { name: 'Ⅱ Pause', exact: true }).waitFor();
     await checkLayout('AI Composer', 1440);
+    await go('Studio');
+    await checkHomeData();
+    assert.equal(await home.locator('.home-tracks li').count(), 1);
     await go('Arrangement');
     await page.getByLabel('Source audio').selectOption({ index: 1 });
     await page.getByRole('button', { name: 'Add clip' }).click();
@@ -81,7 +134,7 @@ const workspaces = ['Studio', 'AI Composer', 'Arrangement', 'Piano Studio', 'Bea
     await go('Piano Studio');
     await page.getByLabel('Octave').selectOption('7');
     assert.equal(await page.locator('.piano-key').count(), 32);
-    await page.getByRole('button', {name: 'Record'}).click();
+    await page.getByRole('button', {name: '● Record', exact: true}).click();
     await page.keyboard.press('a');
     await page.getByRole('button', {name: 'C8', exact: true}).press('Space');
     await page.getByRole('button', {name: 'G9', exact: true}).press('Space');
@@ -127,7 +180,8 @@ const workspaces = ['Studio', 'AI Composer', 'Arrangement', 'Piano Studio', 'Bea
     await page.getByRole('button', { name: 'C4', exact: true }).click();
     await page.locator('.inst-monitor').getByText('C4', { exact: true }).waitFor();
     await checkLayout('Instruments', 1440);
-    await go('Music Library');
+    await go('Studio');
+    await home.locator('.home-hero-actions').getByRole('button', {name: 'Music Library'}).click();
     await page.getByRole('button', { name: 'Toggle favorite' }).click();
     await page.getByRole('button', { name: 'Favorites' }).click();
     await page.locator('.collection-cover button').click();
@@ -147,7 +201,10 @@ const workspaces = ['Studio', 'AI Composer', 'Arrangement', 'Piano Studio', 'Bea
     await go('Analytics');
     await page.getByText('Model history connected', {exact: true}).waitFor();
     await go('Studio');
-    await page.getByRole('heading', {name: 'Session overview'}).waitFor();
+    await page.getByRole('heading', {name: 'Make sound. Make it yours.'}).waitFor();
+    await checkHomeData();
+    await captureStudio('studio.png', 1440, 1020);
+    await captureStudio('studio-mobile.png', 390, 844);
     for (const width of [1440, 1024, 768, 390, 320]) {
       await page.setViewportSize({width, height: 900});
       for (const name of workspaces) {
