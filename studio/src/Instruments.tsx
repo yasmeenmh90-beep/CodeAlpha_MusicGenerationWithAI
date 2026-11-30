@@ -1,5 +1,203 @@
-import {useState,useRef,useEffect} from 'react';
-const presets=[{name:'Velvet Keys',tone:'sine',color:'#b47dff',desc:'Soft / pure / rounded',attack:.025,release:.65},{name:'Glass Bell',tone:'triangle',color:'#59e4db',desc:'Bright / delicate / clean',attack:.01,release:1.1},{name:'Retro Lead',tone:'square',color:'#fcb56e',desc:'Bold / retro / electric',attack:.035,release:.4},{name:'Pulse Synth',tone:'sawtooth',color:'#f57aad',desc:'Rich / sharp / modern',attack:.045,release:.55}] as const;
-const notes=['C','C♯','D','D♯','E','F','F♯','G','G♯','A','A♯','B'];const whites=[0,2,4,5,7,9,11];const blacks=[{n:1,x:1},{n:3,x:2},{n:6,x:4},{n:8,x:5},{n:10,x:6}];
-export default function Instruments(){const [index,setIndex]=useState(0),[note,setNote]=useState(-1),[octave,setOctave]=useState(4),[volume,setVolume]=useState(.6),[cutoff,setCutoff]=useState(5000),[error,setError]=useState('');const ctx=useRef<AudioContext|null>(null),analyser=useRef<AnalyserNode|null>(null),canvas=useRef<HTMLCanvasElement>(null),serial=useRef(0);const preset=presets[index];useEffect(()=>()=>{void ctx.current?.close()},[]);useEffect(()=>{let frame=0;const data=new Uint8Array(512);function draw(){const el=canvas.current,g=el?.getContext('2d');if(el&&g){data.fill(128);analyser.current?.getByteTimeDomainData(data);g.clearRect(0,0,el.width,el.height);g.strokeStyle=preset.color;g.lineWidth=2;g.beginPath();data.forEach((v,i)=>{const x=i/(data.length-1)*el.width,y=v/255*el.height;if(i===0)g.moveTo(x,y);else g.lineTo(x,y)});g.stroke()}frame=requestAnimationFrame(draw)}draw();return()=>cancelAnimationFrame(frame)},[preset.color]);async function audition(i:number){try{const c=ctx.current??(ctx.current=new AudioContext());await c.resume();if(!analyser.current){const a=c.createAnalyser();a.fftSize=512;a.connect(c.destination);analyser.current=a}const o=c.createOscillator(),g=c.createGain(),filter=c.createBiquadFilter();o.type=preset.tone;o.frequency.value=261.626*2**(i/12+octave-4);filter.type='lowpass';filter.frequency.value=cutoff;const now=c.currentTime;g.gain.setValueAtTime(.0001,now);g.gain.exponentialRampToValueAtTime(Math.max(.0001,.16*volume),now+preset.attack);g.gain.exponentialRampToValueAtTime(.0001,now+preset.release);o.connect(filter).connect(g).connect(analyser.current);o.start();o.stop(now+preset.release+.03);const token=++serial.current;setNote(i);o.onended=()=>{if(token===serial.current)setNote(-1);o.disconnect();filter.disconnect();g.disconnect()};setError('')}catch(e){setError(String(e))}}
-return <section className="production-room instrument-pro" style={{'--voice':preset.color} as import('react').CSSProperties}><header className="inst-hero"><div><h2>Instruments</h2><p>Explore four synthesized voices and sculpt your sound.</p></div></header><div className="inst-heading"><h3>Sound collection</h3><small>04 VOICES</small></div><div className="instrument-collection">{presets.map((p,i)=><button key={p.name} aria-pressed={index===i} style={{'--card-tone':p.color} as import('react').CSSProperties} onClick={()=>setIndex(i)}><div className="inst-art"><svg viewBox="0 0 160 62" aria-hidden="true"><path d={i===0?'M0 31 Q20 -15 40 31 T80 31 T120 31 T160 31':i===1?'M0 31 L20 8 L40 54 L60 8 L80 54 L100 8 L120 54 L140 8 L160 31':i===2?'M0 31 V10 H30 V52 H60 V10 H90 V52 H120 V10 H150 V31 H160':'M0 52 L32 10 V52 L64 10 V52 L96 10 V52 L128 10 V52 L160 10'} fill="none" stroke="currentColor" strokeWidth="2"/></svg></div><strong>{p.name}</strong><small>{p.desc}</small><span>{index===i?'● SELECTED':p.tone.toUpperCase()}</span></button>)}</div><div className="inst-console"><div className="inst-monitor"><div className="inst-heading"><h3>{preset.name}</h3><span>{note>=0?notes[note]+octave:'READY'}</span></div><small>LIVE OSCILLOSCOPE</small><canvas ref={canvas} width="600" height="110"/></div><div className="inst-controls"><label>Output level <b>{Math.round(volume*100)}%</b><input type="range" min="0" max="1" step=".01" value={volume} onChange={e=>setVolume(+e.target.value)}/></label><label>Low-pass filter <b>{cutoff} Hz</b><input type="range" min="200" max="10000" step="100" value={cutoff} onChange={e=>setCutoff(+e.target.value)}/></label><label>Octave <b>{octave}</b><div className="inst-octave"><button disabled={octave<=1} onClick={()=>setOctave(v=>v-1)}>−</button><button disabled={octave>=7} onClick={()=>setOctave(v=>v+1)}>+</button></div></label></div></div><div className="inst-keyboard"><div className="inst-heading"><h3>Performance keyboard</h3><small>C{octave} – B{octave}</small></div><div className="inst-keys">{whites.map(i=><button key={i} aria-label={notes[i]+octave} className={'inst-white '+(note===i?'lit':'')} onClick={()=>void audition(i)}>{notes[i]}</button>)}{blacks.map(k=><button key={k.n} aria-label={notes[k.n]+octave} className={'inst-black '+(note===k.n?'lit':'')} style={{left:(k.x/7*100-3.9)+'%'}} onClick={()=>void audition(k.n)}>{notes[k.n]}</button>)}</div></div>{error&&<p role="alert">{error}</p>}<small>Oscillator-based instruments · controls apply to newly played notes · live waveform from generated audio.</small></section>}
+import {useEffect, useId, useRef, useState, type CSSProperties} from 'react';
+
+const presets = [
+  {name: 'Velvet Keys', tone: 'sine', color: '#bb91ff', desc: 'Soft, rounded fundamentals', attack: .025, release: .65},
+  {name: 'Glass Bell', tone: 'triangle', color: '#59e4db', desc: 'Bright, delicate overtones', attack: .01, release: 1.1},
+  {name: 'Retro Lead', tone: 'square', color: '#fcb56e', desc: 'Bold, hollow harmonics', attack: .035, release: .4},
+  {name: 'Pulse Synth', tone: 'sawtooth', color: '#f58bb7', desc: 'Sharp, harmonically rich', attack: .045, release: .55},
+] as const;
+
+const notes = ['C','C♯','D','D♯','E','F','F♯','G','G♯','A','A♯','B'];
+const whites = [0, 2, 4, 5, 7, 9, 11];
+const blacks = [1, 3, 6, 8, 10];
+const waves = {
+  sine: 'M0 30 C15 30 15 9 30 9 S45 30 60 30 S75 51 90 51 S105 30 120 30 S135 9 150 9 S165 30 180 30 S195 51 210 51 S225 30 240 30',
+  triangle: 'M0 30 L30 9 90 51 150 9 210 51 240 30',
+  square: 'M0 11 H60 V49 H120 V11 H180 V49 H240',
+  sawtooth: 'M0 49 L60 11 V49 L120 11 V49 L180 11 V49 L240 11',
+};
+type Voice = {id: number; pitch: number; name: string};
+
+function Dial({label, min, max, step = 1, value, display, onChange}: {
+  label: string; min: number; max: number; step?: number; value: number; display: string; onChange: (value: number) => void;
+}) {
+  const id = useId();
+  const sweep = 270 * (value - min) / (max - min);
+  return <div className="synth-dial">
+    <label htmlFor={id}>{label}</label>
+    <div className="synth-dial-control" style={{'--sweep': sweep + 'deg'} as CSSProperties}>
+      <span className="synth-dial-cap" aria-hidden="true"><i/></span>
+      <input id={id} type="range" min={min} max={max} step={step} value={value} aria-valuetext={display}
+        onChange={event => onChange(+event.target.value)}/>
+    </div>
+    <span className="synth-dial-value">{display}</span>
+  </div>;
+}
+
+export default function Instruments() {
+  const [index, setIndex] = useState(0);
+  const [octave, setOctave] = useState(4);
+  const [volume, setVolume] = useState(.6);
+  const [cutoff, setCutoff] = useState(5000);
+  const [voices, setVoices] = useState<Voice[]>([]);
+  const [engine, setEngine] = useState<AudioContextState | 'idle'>('idle');
+  const [error, setError] = useState('');
+  const context = useRef<AudioContext | null>(null);
+  const analyser = useRef<AnalyserNode | null>(null);
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const serial = useRef(0);
+  const mounted = useRef(true);
+  const preset = presets[index];
+  const sounding = voices.length > 0 && engine === 'running';
+  const latest = voices.at(-1);
+
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+      if (context.current) {
+        context.current.onstatechange = null;
+        void context.current.close();
+      }
+    };
+  }, []);
+
+  useEffect(() => {
+    const element = canvas.current;
+    const graphics = element?.getContext('2d');
+    if (!element || !graphics) return;
+    const {width, height} = element;
+    graphics.clearRect(0, 0, width, height);
+    if (!sounding) return;
+
+    const samples = new Float32Array(512);
+    let frame = 0;
+    function draw() {
+      if (!graphics || !analyser.current) return;
+      analyser.current.getFloatTimeDomainData(samples);
+      graphics.clearRect(0, 0, width, height);
+      graphics.strokeStyle = preset.color;
+      graphics.lineWidth = 2.5;
+      graphics.beginPath();
+      samples.forEach((sample, index) => {
+        const x = index / (samples.length - 1) * width;
+        const y = (1 - sample) * height / 2;
+        if (index === 0) graphics.moveTo(x, y);
+        else graphics.lineTo(x, y);
+      });
+      graphics.stroke();
+      frame = requestAnimationFrame(draw);
+    }
+    draw();
+    return () => cancelAnimationFrame(frame);
+  }, [sounding, preset.color]);
+
+  async function audition(note: number) {
+    try {
+      const audio = context.current ?? (context.current = new AudioContext());
+      audio.onstatechange = () => setEngine(audio.state);
+      await audio.resume();
+      if (!mounted.current) return;
+      setEngine(audio.state);
+      if (!analyser.current) {
+        analyser.current = audio.createAnalyser();
+        analyser.current.fftSize = 512;
+        analyser.current.connect(audio.destination);
+      }
+      const oscillator = audio.createOscillator();
+      const gain = audio.createGain();
+      const filter = audio.createBiquadFilter();
+      oscillator.type = preset.tone;
+      oscillator.frequency.value = 261.626 * 2 ** (note / 12 + octave - 4);
+      filter.type = 'lowpass';
+      filter.frequency.value = cutoff;
+      const now = audio.currentTime;
+      gain.gain.setValueAtTime(.0001, now);
+      gain.gain.exponentialRampToValueAtTime(Math.max(.0001, .16 * volume), now + preset.attack);
+      gain.gain.exponentialRampToValueAtTime(.0001, now + preset.release);
+      oscillator.connect(filter).connect(gain).connect(analyser.current);
+      const voice = {id: ++serial.current, pitch: octave * 12 + note, name: notes[note] + octave};
+      oscillator.onended = () => {
+        oscillator.disconnect();
+        filter.disconnect();
+        gain.disconnect();
+        if (mounted.current) setVoices(active => active.filter(item => item.id !== voice.id));
+      };
+      oscillator.start();
+      oscillator.stop(now + preset.release + .03);
+      setVoices(active => [...active, voice]);
+      setError('');
+    } catch (cause) {
+      if (mounted.current) setError(String(cause));
+    }
+  }
+
+  const engineLabel = error ? 'Audio unavailable' : engine === 'running' ? 'Audio engine running'
+    : engine === 'idle' ? 'Audio engine on standby' : 'Audio engine paused';
+
+  return <section className="instrument-lab" style={{'--voice': preset.color} as CSSProperties}>
+    <header className="synth-lab-header">
+      <div>
+        <h2>Instrument Lab</h2>
+        <p>Explore sound. Shape your signature.</p>
+      </div>
+      <svg viewBox="0 0 240 60" aria-hidden="true"><path d={waves.sine} fill="none" stroke="currentColor" strokeWidth="1.5"/></svg>
+      <span className="synth-engine" data-running={engine === 'running' && !error} role="status">{engineLabel}</span>
+    </header>
+
+    <section aria-labelledby="synth-collection">
+      <h3 id="synth-collection">Sound collection</h3>
+      <div className="synth-presets">
+        {presets.map((item, i) => <button key={item.name} className="synth-preset"
+          aria-pressed={index === i} style={{'--tone': item.color} as CSSProperties} onClick={() => setIndex(i)}>
+          <svg viewBox="0 0 240 60" aria-hidden="true" preserveAspectRatio="none">
+            <path d="M0 30H240" stroke="currentColor" opacity=".2"/>
+            <path className="synth-preset-trace" d={waves[item.tone]} fill="none" stroke="currentColor" strokeWidth="2" vectorEffect="non-scaling-stroke"/>
+          </svg>
+          <span className="synth-preset-name">{item.name}<i aria-hidden="true"/></span>
+          <span className="synth-preset-type">{item.tone}</span>
+          <small>{item.desc}</small>
+        </button>)}
+      </div>
+    </section>
+
+    <div className="synth-deck">
+      <section className="synth-module inst-monitor" aria-labelledby="synth-scope">
+        <header className="synth-module-heading">
+          <div><h3 id="synth-scope">Oscilloscope</h3><small>{preset.name} · Time domain</small></div>
+          <span className="synth-signal">{sounding ? latest?.name : 'Standby'}</span>
+        </header>
+        <div className="synth-scope">
+          <canvas ref={canvas} width="1000" height="280" role="img" aria-label="Live Web Audio waveform"/>
+          {!sounding && <span>Play a note to view the signal</span>}
+        </div>
+      </section>
+
+      <section className="synth-module synth-parameters" aria-labelledby="synth-controls">
+        <header className="synth-module-heading"><div><h3 id="synth-controls">Voice controls</h3><small>Apply to newly played notes</small></div></header>
+        <div className="synth-dials">
+          <Dial label="Output level" min={0} max={1} step={.01} value={volume} display={Math.round(volume * 100) + '%'} onChange={setVolume}/>
+          <Dial label="Low-pass filter" min={200} max={10000} step={100} value={cutoff} display={cutoff + ' Hz'} onChange={setCutoff}/>
+          <Dial label="Octave" min={1} max={7} value={octave} display={String(octave)} onChange={setOctave}/>
+        </div>
+      </section>
+    </div>
+
+    <section className="synth-module" aria-labelledby="synth-keyboard">
+      <header className="synth-module-heading"><h3 id="synth-keyboard">Performance keyboard</h3><small>C{octave}–B{octave}</small></header>
+      <div className="synth-lab-keys">
+        {notes.map((note, i) => {
+          const white = whites.includes(i);
+          const position = white ? whites.indexOf(i) : blacks.indexOf(i) + (i < 5 ? 1 : 2);
+          const active = voices.some(voice => voice.pitch === octave * 12 + i);
+          return <button key={note} aria-label={note + octave} data-active={active}
+            className={white ? 'synth-key-natural' : 'synth-key-sharp'}
+            style={{'--key-position': position} as CSSProperties} onClick={() => void audition(i)}>
+            {note}<small>{octave}</small>
+          </button>;
+        })}
+      </div>
+    </section>
+    {error && <p role="alert">{error}</p>}
+  </section>;
+}
