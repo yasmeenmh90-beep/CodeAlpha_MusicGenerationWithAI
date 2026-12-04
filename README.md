@@ -50,6 +50,50 @@ SonataAI combines a CPU-friendly stacked LSTM melody generator with a React musi
 
 Decorative animation is distinct from measured audio signals. The visualizer and oscilloscope use Web Audio analyser data; training charts use recorded epoch history.
 
+## Demo recording showcase
+
+Actual screenshots from the SonataAI internship demonstration. These captures show the upgraded local studio.
+
+### Studio dashboard
+
+![Studio dashboard](studio/screenshots/demo/studio.jpg)
+
+### Full Song AI Composer
+
+![Full Song AI Composer](studio/screenshots/demo/ai-composer.jpg)
+
+### Music Library
+
+![Music Library](studio/screenshots/demo/music-library.jpg)
+
+### Multitrack Arrangement
+
+![Multitrack Arrangement](studio/screenshots/demo/arrangement.jpg)
+
+### Piano Studio
+
+![Piano Studio](studio/screenshots/demo/piano-studio.jpg)
+
+### Beat Maker
+
+![Beat Maker](studio/screenshots/demo/beat-maker.jpg)
+
+### Drum Mixer
+
+![Drum Mixer](studio/screenshots/demo/mixer.jpg)
+
+### Instrument Lab
+
+![Instrument Lab](studio/screenshots/demo/instruments.jpg)
+
+### Audio Visualizer
+
+![Audio Visualizer](studio/screenshots/demo/visualizer.jpg)
+
+### Training dashboard
+
+![Training dashboard](studio/screenshots/demo/training.jpg)
+
 ## Application showcase
 
 ### Studio overview
